@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Pranav Tharoor, on the lake</title>
+    <meta name="description" content="Pranav Tharoor, software engineer in Bangalore. One lake, one day: walk through the work, the writing and the time off the clock." />
+    <link rel="canonical" href="https://pranavtharoor.com/3d/" />
+    <meta property="og:title" content="Pranav Tharoor, on the lake" />
+    <meta property="og:description" content="One lake, one day: the work, the writing and the time off the clock." />
+    <meta property="og:image" content="https://pranavtharoor.com/3d/og.jpg" />
+    <meta property="og:url" content="https://pranavtharoor.com/3d/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#aebdc4" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#experience">Skip to experience</a>
+    <canvas id="lake" aria-hidden="true"></canvas>
+
+    <header class="bar">
+      <a class="bar-name" href="#top">Pranav Tharoor</a>
+      <nav aria-label="Places on the lake">
+        <a href="#experience">Experience</a>
+        <a href="#writing">Writing</a>
+        <a href="#offtheclock">Off the clock</a>
+        <a href="#contact">Contact</a>
+      </nav>
+      <button type="button" class="sound" aria-pressed="false" hidden>Sound off</button>
+    </header>
+
+    <main>
+      <section id="top">
+        <div class="pane pane--first">
+          <h1>Pranav Tharoor</h1>
+          <p class="lead">Building generative AI systems on Apple's Artificial Intelligence &amp; Data Platforms team.</p>
+          <p class="hint">Scroll, and follow the heron.</p>
+        </div>
+      </section>
+
+      <section id="about">
+        <div class="pane">
+          <p class="lead">Full-stack engineer working on generative AI. Before Apple, I spent two years at Cloudera building cloud microservices, and got my start in open source through Google Summer of Code 2019 at McGill University.</p>
+          <p>I care about systems that scale gracefully and interfaces that feel effortless - and I like working at the seam where the two meet.</p>
+        </div>
+      </section>
+
+      <section id="experience">
+        <div class="pane">
+          <h2 class="quiet">Experience, from the first lamp to the latest</h2>
+          <h3>Praktice.ai</h3>
+          <p class="role">Web Developer Intern<br />May 2018 to Jun 2018</p>
+          <p>Developed the front end for an AI-powered chat assistant used in healthcare, deployed in hospitals including Apollo Hospitals.</p>
+          <p><a href="#apple">Climb straight to today</a></p>
+        </div>
+      </section>
+      <section id="gsoc">
+        <div class="pane">
+          <h3><a href="https://summerofcode.withgoogle.com/archive/2019/projects/6479427641278464" target="_blank" rel="noopener">Google Summer of Code</a></h3>
+          <p class="role"><a href="https://computationalgenomics.ca/gsoc-2019/" target="_blank" rel="noopener">Canadian Centre for Computational Genomics</a><br />May 2019 to Aug 2019</p>
+          <p>Developed an end-to-end open source web application for McGill University's research community - helping researchers in life sciences connect with data science collaborators.</p>
+        </div>
+      </section>
+      <section id="cloudera">
+        <div class="pane">
+          <h3>Cloudera</h3>
+          <p class="role">Software Engineer II<br />Jan 2020 to Mar 2022</p>
+          <p>Developed microservices powering Cloudera Data Platform's Public &amp; Private Cloud offerings. Joined as an intern and grew into a full-time engineering role over 2+ years.</p>
+        </div>
+      </section>
+      <section id="zeppelin">
+        <div class="pane">
+          <h3><a href="https://zeppelin.apache.org/releases/zeppelin-release-0.10.1" target="_blank" rel="noopener">Apache Zeppelin</a></h3>
+          <p class="role">Open-source Contributor<br />Feb 2022</p>
+          <p>Contributed improvements to Zeppelin's notebook UI, including its sidebar and table-of-contents experience.</p>
+        </div>
+      </section>
+      <section id="apple">
+        <div class="pane">
+          <h3>Apple</h3>
+          <p class="role">Senior Software Engineer<br />Mar 2022 to present</p>
+          <p>Developing generative AI–based solutions as part of the Artificial Intelligence and Data Platforms team. Building a multi-tenant agent harness, with integrations spanning memory, knowledge bases, knowledge graphs, and RBAC.</p>
+        </div>
+      </section>
+      <section id="skills">
+        <div class="pane">
+          <h3 class="quiet">What I build with</h3>
+          <dl class="skills">
+            <div><dt>AI &amp; Data</dt><dd>AI Agents, Generative AI, Data Platforms, LLMs</dd></div>
+            <div><dt>Languages</dt><dd>Go, Python, TypeScript, Java</dd></div>
+            <div><dt>Frontend</dt><dd>React.js, Angular, HTML/CSS</dd></div>
+            <div><dt>Infrastructure</dt><dd>Kubernetes, Docker, Microservices</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section id="writing">
+        <div class="pane">
+          <h2><a href="../writing/protocol-stack.html">The AI Agent Protocol Stack</a></h2>
+          <p class="lead">MCP, ACP, AHP &amp; A2A - four different boundaries inside an AI agent, and which ones you actually need.</p>
+          <p><a href="../writing/protocol-stack.html">Read the essay</a>, or pass through the gates.</p>
+        </div>
+      </section>
+      <section id="mcp">
+        <div class="pane">
+          <h3>Model Context Protocol</h3>
+          <p>The boundary between a runtime and anything it can read or act on. The closest thing here to a settled standard.</p>
+        </div>
+      </section>
+      <section id="acp">
+        <div class="pane">
+          <h3>Agent Client Protocol</h3>
+          <p>One client talking to one agent, designed with code editors in mind. One seam, exactly two parties.</p>
+        </div>
+      </section>
+      <section id="ahp">
+        <div class="pane">
+          <h3>Agent Host Protocol</h3>
+          <p>How a standalone sessions server talks to its clients, so that several of them can hold the same view of one session.</p>
+        </div>
+      </section>
+      <section id="a2a">
+        <div class="pane">
+          <h3>Agent2Agent</h3>
+          <p>The only one of the four where both ends are full agents. Neither side can see inside the other.</p>
+          <p><a href="../writing/protocol-stack.html">Read the essay</a></p>
+        </div>
+      </section>
+
+      <section id="offtheclock">
+        <div class="pane">
+          <h2>Off the clock</h2>
+          <p class="lead">When I'm not writing code, I'm usually at a concert, playing sports, or exploring the world with friends and family.</p>
+          <p class="places" data-lanterns></p>
+        </div>
+      </section>
+
+      <section id="contact">
+        <div class="pane">
+          <h2><a href="mailto:pranav.tharoor@gmail.com">Let's talk</a></h2>
+          <p class="lead">I'm always open to interesting conversations, collaborations, or just a friendly chat about technology.</p>
+          <p class="links">
+            <a href="mailto:pranav.tharoor@gmail.com">Email</a>
+            <a href="https://in.linkedin.com/in/pranavtharoor" target="_blank" rel="noopener">LinkedIn</a>
+            <a href="https://github.com/pranavtharoor" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://www.instagram.com/pranavtharoor" target="_blank" rel="noopener">Instagram</a>
+          </p>
+          <p class="small">
+            <button type="button" class="ring" hidden>Ring the bell</button>
+            <span>It is <time class="clock">--:--</time> in Bangalore</span>
+            <a href="#top">Back to morning</a>
+            <a href="../">The page version of this site</a>
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <div class="photo" hidden>
+      <p aria-live="polite"></p>
+      <button type="button" data-step="-1">Previous</button>
+      <button type="button" data-step="1">Next</button>
+      <button type="button" data-step="0">Close</button>
+    </div>
+    <div class="veil" aria-hidden="true"></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

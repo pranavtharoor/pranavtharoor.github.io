@@ -1,0 +1,349 @@
+@font-face {
+  font-family: "Anek Latin";
+  src: url("./assets/anek-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  font-display: swap;
+}
+
+:root {
+  --ink: #15232b;
+  --mist: #aebdc4;
+  --edge: clamp(1.25rem, 4.5vw, 5rem);
+  color-scheme: light;
+}
+:root.dark {
+  --ink: #f4e9d8;
+  --mist: #0d1628;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  background: var(--mist);
+  scrollbar-width: none;
+  -webkit-text-size-adjust: 100%;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+
+body {
+  color: var(--ink);
+  font: 400 1.0625rem/1.55 "Anek Latin", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: color 0.9s;
+}
+
+a,
+button {
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  transition: text-decoration-color 0.25s;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+a:hover,
+button:hover {
+  text-decoration-color: currentColor;
+}
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 0.3em;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 300;
+  font-stretch: 125%;
+  font-size: clamp(2rem, 4.1vw, 4rem);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+h2 a,
+h3 a {
+  text-decoration-color: transparent;
+}
+.quiet {
+  font-size: 1.0625rem;
+  font-weight: 400;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+.lead {
+  font-size: clamp(1.15rem, 1.5vw, 1.4rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.role {
+  font-weight: 600;
+}
+
+.skills div {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  padding: 0.5rem 0;
+}
+.skills dt {
+  font-weight: 600;
+}
+.links,
+.small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.6rem;
+}
+.small {
+  font-size: 0.9375rem;
+}
+
+.skip {
+  position: fixed;
+  z-index: 9;
+  left: var(--edge);
+  top: -4rem;
+}
+.skip:focus {
+  top: 1rem;
+}
+.clock {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Without WebGL: a plain, readable page --------------------------------- */
+#lake,
+.veil,
+.photo {
+  display: none;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.75rem;
+  align-items: baseline;
+  padding: 1.5rem var(--edge);
+}
+.bar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.75rem;
+}
+.bar-name {
+  font-weight: 600;
+  margin-right: auto;
+}
+.pane {
+  display: grid;
+  gap: 1.1rem;
+  max-width: 37rem;
+  margin-inline: var(--edge);
+  padding-block: 2.5rem;
+}
+img {
+  width: 100%;
+  display: block;
+}
+html:not(.live) .places {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+.places img {
+  aspect-ratio: 3/4;
+  object-fit: cover;
+}
+html:not(.live) .hint {
+  display: none;
+}
+html:not(.live) .pane--first {
+  padding-top: 18vh;
+}
+
+/* --- On the lake ------------------------------------------------------------- */
+.live #lake {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+}
+.live #lake.point {
+  cursor: pointer;
+}
+.live .bar {
+  position: fixed;
+  z-index: 3;
+  inset: 0 0 auto;
+}
+.live .bar a,
+.live .bar button {
+  text-decoration-color: transparent;
+}
+.live .bar a:hover,
+.live .bar button:hover,
+.live .bar a[aria-current] {
+  text-decoration-color: currentColor;
+}
+.live .bar-name {
+  transition: opacity 0.6s;
+}
+.live.at-start:not(.arriving) .bar-name {
+  opacity: 0;
+}
+.live main {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+.live section {
+  height: 150vh;
+}
+.live .pane {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  align-content: center;
+  width: min(33rem, 40vw);
+  max-width: none;
+  padding-block: 5rem 3rem;
+  opacity: 0; /* still there for the keyboard and for screen readers */
+}
+.live .pane.on > * {
+  pointer-events: auto;
+}
+.live .pane--first {
+  align-content: end;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  width: auto;
+}
+.live h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.live .pane--first {
+  transition: color 1.2s;
+}
+.live:not(.arriving) .pane--first {
+  color: #fdf5e6;
+}
+.live .pane--first .lead {
+  max-width: 25rem;
+}
+
+.live .veil {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: var(--mist);
+  pointer-events: none;
+  transition: opacity 0.7s ease;
+}
+.live .veil.clear {
+  opacity: 0;
+  transition-duration: 1.5s;
+}
+
+.live .photo:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.6rem;
+  position: fixed;
+  z-index: 3;
+  inset: auto var(--edge) 2.25rem;
+}
+.photo p {
+  margin-right: auto;
+  font-weight: 600;
+}
+.live.viewing main,
+.live.viewing .bar nav {
+  opacity: 0;
+  visibility: hidden;
+}
+.live main,
+.live .bar nav {
+  transition: opacity 0.5s, visibility 0.5s;
+}
+
+/* Tall screens: the scene takes the top, the words sit under it. */
+@media (max-aspect-ratio: 1/1) {
+  .live .pane {
+    align-content: end;
+    width: auto;
+    max-width: 38rem;
+    padding-block: 6rem calc(1.75rem + env(safe-area-inset-bottom));
+    gap: 0.75rem;
+  }
+  .live .pane--first {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  body {
+    font-size: 1rem;
+    line-height: 1.48;
+  }
+  .live .bar {
+    padding-block: 1rem;
+    gap: 0.15rem 1rem;
+    font-size: 0.9375rem;
+  }
+  .bar nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.25rem;
+  }
+  .live .bar a,
+  .live .bar button,
+  .links a,
+  .small > * {
+    padding-block: 0.45rem;
+  }
+  .links,
+  .small {
+    row-gap: 0;
+  }
+  .skills div {
+    grid-template-columns: 7rem 1fr;
+    padding: 0.2rem 0;
+  }
+}
+@media (max-height: 520px) {
+  .live .pane {
+    padding-block: 3.25rem 1rem;
+    gap: 0.5rem;
+    width: min(33rem, 48vw);
+  }
+  .live .pane--first {
+    width: auto;
+  }
+  h2,
+  h3 {
+    font-size: 1.6rem;
+  }
+}
