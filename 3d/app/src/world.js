@@ -175,12 +175,12 @@ export async function loadGates(lite) {
   const parts = await fetchParts(gates, gatesLight, lite);
   const g = new THREE.Group();
   const rock = stone();
-  GATES.forEach(([x, z, r, s], i) => {
+  GATES.forEach(([x, z, r, s]) => {
     const one = new THREE.Group();
     one.position.set(x, 0, z);
     one.rotation.y = r;
     one.scale.setScalar(s);
-    one.add(mesh(parts.gate, rock), mesh(parts[["MCP", "ACP", "AHP", "A2A"][i]], rock));
+    one.add(mesh(parts.gate, rock));
     g.add(one);
   });
   return { group: g };

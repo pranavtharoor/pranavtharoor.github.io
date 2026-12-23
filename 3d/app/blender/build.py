@@ -213,11 +213,6 @@ def gate():
         a = np.linspace(-0.15 * math.pi, 1.15 * math.pi, 14)
         p.add(sweep(np.stack([x + 0.13 * np.cos(a), 0 * a, z - 0.12 - 0.13 * np.sin(a)], -1), 0.04, 6))
     finish_stone(p.object("gate", 38), 1.6)
-    for name in ["MCP", "ACP", "AHP", "A2A"]:
-        q = Part(1)
-        for s in (0, 1):
-            q.add(text(name, 0.56, 0.03, CARVED, 6, 0.006), rot(rz=s * math.pi) @ np.array([0, -0.33, z + 0.12]), rot(rz=s * math.pi) @ UPRIGHT, color=(1, 0, 1))
-        q.object(name, 30)
 
 
 # --- bell pavilion ------------------------------------------------------------------

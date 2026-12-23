@@ -32,17 +32,17 @@ stop(7, [TOWER.x + 4.6, 19.2, TOWER.z + 12], [TOWER.x - 9, 12.2, TOWER.z - 30], 
 stop(7.5, [44, 11, -150], [24, 4, -196]);
 const [g0] = GATES;
 stop(8, [g0[0] + 3.4, 2.3, g0[1] + 21], [g0[0] - 3.2, 3.6, g0[1] - 14], [0.17, 0.01], [0, 0.16]);
-GATES.forEach(([x, z, r, s], i) => {
-  const back = 13.2 * s;
-  const f = [Math.sin(r), Math.cos(r)];
-  stop(9 + i, [x + f[0] * back, 1.75, z + f[1] * back], [x, 3.95 * s, z], [0.18, -0.035], [0, 0.13]);
+// Straight on through all four, each one framing the next.
+GATES.forEach(([x, z], i) => {
+  const [nx, nz] = GATES[i + 1] ?? [-12, -254];
+  stop(8.26 + i * 0.15, [x, 1.8, z], [nx, 2.9, nz], [i === 3 ? 0.16 : 0, 0]);
 });
-stop(12.45, [1.5, 1.9, -248.5], [-22, 2.2, -259]);
-stop(13, [COVE.x + 19.5, 2.1, COVE.z + 4.5], [COVE.x - 6, 1.7, COVE.z - 1.5], [0.12, 0], [0, 0.1]);
-stop(13.5, [COVE.x - 2, 2.2, COVE.z + 6.5], [COVE.x - 40, 3.4, COVE.z - 4], [0.1, 0]);
-stop(14, [PAVILION.x + 14.5, 2.5, PAVILION.z + 7.5], [PAVILION.x, 3.9, PAVILION.z], [0.17, 0], [0, 0.17]);
+stop(8.84, [0.5, 1.9, -249.5], [-22, 2.2, -259], [0.16, 0]);
+stop(9, [COVE.x + 19.5, 2.1, COVE.z + 4.5], [COVE.x - 6, 1.7, COVE.z - 1.5], [0.12, 0], [0, 0.1]);
+stop(9.5, [COVE.x - 2, 2.2, COVE.z + 6.5], [COVE.x - 40, 3.4, COVE.z - 4], [0.1, 0]);
+stop(10, [PAVILION.x + 14.5, 2.5, PAVILION.z + 7.5], [PAVILION.x, 3.9, PAVILION.z], [0.17, 0], [0, 0.17]);
 
-export const LAST = 14;
+export const LAST = 10;
 
 // Cubic Hermite through unevenly spaced stops.
 const tangents = stops.map((s, i) => {
@@ -75,7 +75,7 @@ const light = {
   dusk: { sun: [-66, 2.4], zenith: "#26375f", horizon: "#75596c", glow: "#e87a40", key: ["#ff8a4a", 1.0], sky: ["#5a6488", 0.95], ground: "#3a2f36", deep: "#0e1524", air: 0.0021, mist: 0.0065, top: 2.4, cloud: 1, stars: 0.12 },
   night: { sun: [-74, 16], zenith: "#081022", horizon: "#263a55", glow: "#31465f", key: ["#b9cff0", 1.0], sky: ["#3a5078", 0.85], ground: "#141a26", deep: "#04080f", air: 0.0028, mist: 0.0075, top: 2.4, cloud: 0.5, stars: 1 },
 };
-const day = [[0, "dawn"], [1, "dawn"], [2, "gold"], [5.6, "gold"], [7, "high"], [8, "mist"], [11.4, "mist"], [12.2, "veil"], [12.85, "dusk"], [13.25, "dusk"], [13.8, "night"], [14, "night"]];
+const day = [[0, "dawn"], [1, "dawn"], [2, "gold"], [5.6, "gold"], [7, "high"], [8, "mist"], [8.32, "mist"], [8.52, "veil"], [8.74, "dusk"], [9.25, "dusk"], [9.8, "night"], [10, "night"]];
 
 const colors = ["zenith", "horizon", "glow", "ground", "deep"];
 const numbers = ["air", "mist", "top", "cloud", "stars"];
@@ -118,5 +118,5 @@ export function setLight(p, sun, ambient) {
   sun.color.copy(now.key);
   ambient.color.copy(now.sky);
   ambient.groundColor.copy(now.ground).multiplyScalar(0.8);
-  return THREE.MathUtils.smoothstep(p, 12.4, 13);
+  return THREE.MathUtils.smoothstep(p, 8.44, 8.76);
 }

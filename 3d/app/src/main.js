@@ -177,8 +177,8 @@ function sail() {
     if (i === 1) return perches.word;
     if (i <= 6) return Object.assign(perches.circle, { round: V(TOWER.x, TIERS[i - 2] + 1.4, TOWER.z) });
     if (i === 7) return perches.crown;
-    if (i <= 12) return perches.gates[clamp(i - 9, 0, 3)];
-    if (i === 13) return perches.lantern;
+    if (i === 8) return perches.gate;
+    if (i === 9) return perches.lantern;
     return perches.roof;
   }
 
@@ -386,7 +386,7 @@ function sail() {
 
     const dark = setLight(q, sun, ambient);
     // Shadows only need to follow the place in front of us.
-    const focus = q < 1.4 ? V(0, 0, -10) : q < 7.6 ? TOWER.clone().setY(q < 2 ? 8 : view.look.y - 2) : q < 12.6 ? V(view.look.x, 2, view.look.z) : q < 13.4 ? COVE : PAVILION;
+    const focus = q < 1.4 ? V(0, 0, -10) : q < 7.6 ? TOWER.clone().setY(q < 2 ? 8 : view.look.y - 2) : q < 8.75 ? V(view.look.x, 2, view.look.z) : q < 9.4 ? COVE : PAVILION;
     sun.target.position.copy(focus);
     sun.position.copy(focus).addScaledVector(U.uSun.value, 60);
 
@@ -415,7 +415,7 @@ function sail() {
       tower.light(litTo);
     }
     if (dusk) {
-      dusk.group.visible = q > 11.9;
+      dusk.group.visible = q > 8.12;
       dusk.rock.uLamp.value = dark;
       dusk.lanterns.forEach((l, k) => {
         const w = still ? 0 : 1;
@@ -448,7 +448,7 @@ function sail() {
     if (here !== current) {
       current = here;
       root.classList.toggle("at-start", here === 0);
-      const nav = here < 2 ? null : here < 8 ? "#experience" : here < 13 ? "#writing" : here === 13 ? "#offtheclock" : "#contact";
+      const nav = here < 2 ? null : here < 8 ? "#experience" : here === 8 ? "#writing" : here === 9 ? "#offtheclock" : "#contact";
       document.querySelectorAll(".bar nav a").forEach((a) => (a.hash === nav ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
     }
     if (night !== dark > 0.5) {
@@ -502,7 +502,8 @@ function sail() {
     perches.word = { at: b.localToWorld(V(0.62, 0, 0)).setY(new THREE.Box3().setFromObject(b).max.y), face: Math.PI };
     perches.circle = { radius: 7.4, round: TOWER };
     perches.crown = { at: TOWER.clone().add(V(0.78, 16.36, 0.35)), face: 2.2 };
-    perches.gates = GATES.map(([x, z, r, s]) => ({ at: V(x + Math.cos(r) * 1.1 * s, 6.98 * s, z - Math.sin(r) * 1.1 * s), face: r + 0.4 }));
+    const [gx, gz, turn] = GATES[0];
+    perches.gate = { at: V(gx + Math.cos(turn) * 1.1, 6.98, gz - Math.sin(turn) * 1.1), face: turn + 0.4 };
     perches.lantern = { at: V(COVE.x - 6, 1.26, COVE.z - 4.6), face: 0.6 };
     perches.roof = { at: PAVILION.clone().add(V(4.9, 1.17, 1.2)), face: 0.2 };
     heron = new Heron(dawn.parts);
@@ -530,7 +531,7 @@ function sail() {
     loaded = 7.6;
     const gates = await add(await loadGates(lite));
     GATES.forEach(([x, z, r, s]) => (touchable(new THREE.BoxGeometry(6 * s, 1.6 * s, 0.9), V(x, 6.2 * s, z), () => (location.href = $("#writing a").href)).rotation.y = r));
-    loaded = 12;
+    loaded = 8.2;
     dusk = await add(await loadDusk(lite, tower.parts));
     dusk.lanterns.forEach((l, i) => (l.hot = touchable(new THREE.BoxGeometry(1, 1.4, 1), l.position, () => (i === open ? closePhoto() : openPhoto(i)), (on) => (l.paper.uHover.value = on ? 1 : 0))));
     touchable(new THREE.SphereGeometry(0.75), PAVILION.clone().add(V(0, 3.4, 0)), toll, (on) => on && (swing.v += 0.25));
