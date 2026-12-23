@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { flames, leafy, paper, plain, stone, textures } from "./materials.js";
+import { bark, cards, egrets, flames, land, leafy, lettering, paper, plain, stone, textures, UNMIRRORED } from "./materials.js";
 import { COVE, GATES, PAVILION, TIERS, TOWER } from "./journey.js";
 import dawn from "./assets/dawn.glb?url";
 import dawnLight from "./assets/dawn-light.glb?url";
@@ -13,6 +13,10 @@ import gatesLight from "./assets/gates-light.glb?url";
 import dusk from "./assets/dusk.glb?url";
 import duskLight from "./assets/dusk-light.glb?url";
 import photosUrl from "./assets/photos.webp";
+import foliage from "./assets/foliage.webp";
+import foliageLight from "./assets/foliage-light.webp";
+import foliageN from "./assets/foliage-normal.webp";
+import foliageNLight from "./assets/foliage-normal-light.webp";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const fetchParts = async (full, light, lite) => {
@@ -28,7 +32,6 @@ const rand = (() => {
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 })();
 const between = (a, b) => a + (b - a) * rand();
-const NOT_MIRRORED = 1; // layer for things too small or too flat to show in the water
 
 function mesh(part, material, shadows = true) {
   const m = part.clone();
@@ -48,10 +51,10 @@ function scatter(part, material, placed, shadows = false) {
   g.applyMatrix4(part.matrixWorld);
   const m = new THREE.InstancedMesh(g, material, placed.length);
   const o = new THREE.Object3D();
-  placed.forEach(([x, y, z, s, turn = 0, sy = s], i) => {
+  placed.forEach(([x, y, z, s, turn = 0, sy = s, sz = s], i) => {
     o.position.set(x, y, z);
     o.rotation.y = turn;
-    o.scale.set(s, sy, s);
+    o.scale.set(s, sy, sz);
     o.updateMatrix();
     m.setMatrixAt(i, o.matrix);
   });
@@ -59,6 +62,13 @@ function scatter(part, material, placed, shadows = false) {
   m.castShadow = m.receiveShadow = shadows;
   return m;
 }
+
+// Cells of the foliage sheet: x, y, w, h in pixels of 2048, metres tall, metres of it below the water.
+const SHEET = [
+  [0, 0, 682, 1024, 15, 0.4], [682, 0, 682, 1024, 15, 0.4], [1364, 0, 684, 1024, 15, 0.4], [0, 1024, 512, 512, 10, 0.4], [512, 1024, 512, 512, 10, 0.4],
+  [1024, 1024, 512, 512, 7, 0.3], [1536, 1024, 512, 512, 11.5, 0.4], [0, 1536, 1024, 512, 7.3, 0.5], [1024, 1536, 1024, 512, 17.5, 0.6],
+];
+const [PALM_A, PALM_B, PALM_C, TREE_A, TREE_B, BANANA, ARECA, BANK, GROVE] = SHEET.keys();
 
 export async function loadDawn(lite) {
   const parts = await fetchParts(dawn, dawnLight, lite);
@@ -72,7 +82,7 @@ export async function loadDawn(lite) {
 
   // The name stands in the lake; the way onward runs between its two words.
   const name = new THREE.Group();
-  const ink = plain({ vertexColors: false, color: "#33434c", roughness: 0.55 });
+  const ink = lettering();
   const words = ["pranav", "tharoor"].map((w) => {
     const m = mesh(parts[w], ink, false);
     m.geometry.computeBoundingBox();
@@ -98,26 +108,50 @@ export async function loadDawn(lite) {
   };
 
   const hills = new THREE.Group();
-  hills.add(mesh(parts.hills, plain({ roughness: 1 }), false));
+  const earth = land();
+  hills.add(mesh(parts.hills, earth, false));
   hills.position.set(-10, -1, -170);
 
   // Low wooded islands with coconut palms, thinning into the mist.
   const isles = [
     [-62, -150, 15], [-30, -205, 9], [118, -88, 13], [128, -196, 17], [70, -262, 16], [22, -318, 19], [-52, -330, 15],
-    [-118, -330, 17], [-150, -262, 14], [-128, -214, 9], [-96, -178, 13], [-84, -88, 15], [58, -58, 8], [-190, -290, 20],
+    [-118, -330, 17], [-150, -262, 14], [-128, -214, 9], [-96, -178, 13], [-84, -88, 15], [58, -58, 8], [-196, -226, 18],
   ];
-  const clumps = [], palms = [], reeds = [];
+  const mounds = [], plants = [], reeds = [];
+  const plant = (kind, x, z, s, y = 0) => plants.push([x, y - SHEET[kind][5] * s, z, SHEET[kind][4] * s, kind, rand() < 0.5]);
+  const pick = (...kinds) => kinds[Math.floor(rand() * kinds.length)];
   for (const [x, z, r] of isles) {
-    for (let i = 0; i < r * 1.9; i++) {
-      const a = between(0, 6.28), d = Math.sqrt(rand()) * r;
-      const s = between(0.5, 1.25) * (1.25 - (d / r) * 0.75);
-      clumps.push([x + Math.cos(a) * d * 1.5, -0.5, z + Math.sin(a) * d * 0.7, s, a, s * between(0.7, 1.3)]);
-    }
-    for (let i = 0; i < r * 0.75; i++) palms.push([x + between(-1.3, 1.3) * r, 0, z + between(-0.6, 0.6) * r, between(0.65, 1.2), between(0, 6.28)]);
+    mounds.push([x, 0, z, r * 1.5, rand() < 0.5 ? Math.PI : 0, 1.1, r * 0.75]);
+    // Trees inside, coconuts leaning out all round, and a tangle along the waterline.
+    const ring = (n, from, to, each) => {
+      for (let i = 0; i < n; i++) {
+        const a = ((i + rand() * 0.8) / n) * 6.283, d = between(from, to) * r;
+        each(x + Math.cos(a) * d * 1.45, z + Math.sin(a) * d * 0.72);
+      }
+    };
+    ring(r * 0.8, 0, 0.7, (x, z) => plant(pick(TREE_A, TREE_B, TREE_A, ARECA), x, z, between(0.6, 0.95), 0.6));
+    ring(r * 1.5, 0.35, 0.95, (x, z) => plant(pick(PALM_A, PALM_B, PALM_C), x, z, between(0.72, 1.12), 0.2));
+    ring(r * 0.3, 0.6, 0.85, (x, z) => plant(BANANA, x, z, between(0.6, 0.9), 0.3));
+    ring(r * 0.95, 0.82, 0.97, (x, z) => plant(BANK, x, z, between(0.62, 0.95)));
   }
+  // The far bank, all the way round, rising a little with the ground behind it, and overgrown where it meets the water.
+  for (let i = 0; i < 110; i++) {
+    const a = ((i + rand() * 0.7) / 110) * 6.283, d = 322 + between(-5, 5);
+    plant(BANK, -10 + Math.cos(a) * d, -170 + Math.sin(a) * d, between(1, 1.5));
+  }
+  for (let row = 0; row < 3; row++)
+    for (let i = 0; i < 96; i++) {
+      const a = ((i + row * 0.37 + rand() * 0.6) / 96) * 6.283, d = 334 + row * 30 + between(-7, 7);
+      plant(GROVE, -10 + Math.cos(a) * d, -170 + Math.sin(a) * d, between(0.85, 1.25) + row * 0.12, row * 2.6);
+    }
   for (const [x, z, n, spread] of [[6.5, -13, 7, 2.6], [-9.5, -17, 9, 3], [70, -118, 10, 3], [29, -184, 12, 3], [12, -203, 12, 2.4], [26, -217, 12, 3], [-1, -232, 9, 2.6], [-30, -274, 14, 5], [-52, -254, 12, 4], [-84, -262, 8, 2], [-99, -263, 8, 2]])
     for (let i = 0; i < n; i++) reeds.push([x + between(-1, 1) * spread, 0, z + between(-1, 1) * spread * 0.6, between(0.7, 1.25), between(0, 6.28)]);
-  const islands = [scatter(parts.clump, leaf, clumps), scatter(parts["palm-wood"], leaf, palms), scatter(parts["palm-leaves"], leaf, palms), scatter(parts.reeds, leaf, reeds)];
+  const [sheet, normals] = await Promise.all([lite ? foliageLight : foliage, lite ? foliageNLight : foliageN].map((url) => textures.loadAsync(url)));
+  sheet.colorSpace = THREE.SRGBColorSpace;
+  sheet.anisotropy = 4;
+  plants.sort((a, b) => b[2] - a[2]);
+  const cells = SHEET.map(([x, y, w, h]) => [x / 2048, 1 - (y + h) / 2048, w / 2048, h / 2048, w / h]);
+  const islands = [scatter(parts.mound, earth, mounds), cards(plants, cells, sheet, normals), scatter(parts.reeds, leaf, reeds)];
 
   // Lily pads open a channel through the gates.
   const pads = [], lotus = [];
@@ -134,11 +168,12 @@ export async function loadDawn(lite) {
   for (let i = 0; i < 26; i++) pad(-6.2 + between(-2.2, 2.2), -14 + between(-1.4, 1.4));
   for (let i = 0; i < 60; i++) pad(COVE.x - 12 + between(-9, 9), COVE.z + 10 + between(-2, 2));
   const flat = [scatter(parts.pad, plain({ roughness: 0.45 }), pads), scatter(parts.lotus, plain(), lotus)];
-  flat[0].layers.set(NOT_MIRRORED);
+  flat[0].layers.set(UNMIRRORED); // too flat to show in the water
   flat[0].receiveShadow = true;
 
-  g.add(ruin, name, hills, ...islands, ...flat);
-  return { group: g, parts, ruin, name, words, layName };
+  const birds = egrets(new THREE.Vector3(10, 19, -175), 120, 9);
+  g.add(ruin, name, hills, birds, ...islands, ...flat);
+  return { group: g, parts, ruin, name, birds, words, layName };
 }
 
 export async function loadTower(lite) {
@@ -159,8 +194,8 @@ export async function loadTower(lite) {
   const tree = new THREE.Group();
   tree.position.set(3.1, 1.45, -3);
   tree.scale.setScalar(0.92);
-  tree.add(mesh(parts["frangipani-wood"], plain()), mesh(parts["frangipani-leaves"], leafy()));
-  g.add(mesh(parts.tower, rock), fire, tree);
+  tree.add(mesh(parts["frangipani-wood"], bark()), mesh(parts["frangipani-leaves"], leafy()));
+  g.add(mesh(parts.tower, rock), mesh(parts["tower-carving"], rock), fire, tree);
   return {
     group: g,
     parts,
@@ -236,16 +271,14 @@ export async function loadDusk(lite, tree) {
   const lamps = [[-2.75, 1.6, -2.75, 0.55], [2.75, 1.6, -2.75, 0.55], [-2.75, 1.6, 2.75, 0.55], [2.75, 1.6, 2.75, 0.55]];
   const fire = flames(lamps);
   fire.lit.value = 50;
-  const glow = new THREE.PointLight("#ff9a4a", 9, 9, 1.6);
-  glow.position.set(0, 2.1, 0.9);
   const boat = new THREE.Group();
   boat.position.set(3.4, 0.02, 7.7);
   boat.rotation.y = 0.8;
   boat.add(mesh(parts.coracle, wood));
-  pav.add(mesh(parts.pavilion, rock), bell, fire, glow, boat);
+  pav.add(mesh(parts.pavilion, rock), bell, fire, boat);
   if (tree) {
     const t = new THREE.Group();
-    t.add(mesh(tree["frangipani-wood"], plain()), mesh(tree["frangipani-leaves"], leafy()));
+    t.add(mesh(tree["frangipani-wood"], bark()), mesh(tree["frangipani-leaves"], leafy()));
     t.position.set(-5.6, 0.1, -2.5);
     t.scale.setScalar(1.25);
     pav.add(t);

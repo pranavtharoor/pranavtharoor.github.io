@@ -44,10 +44,16 @@ stop(10, [PAVILION.x + 14.5, 2.5, PAVILION.z + 7.5], [PAVILION.x, 3.9, PAVILION.
 
 export const LAST = 10;
 
-// Cubic Hermite through unevenly spaced stops.
+// Cubic Hermite through unevenly spaced stops. Eye and aim are each held to half again the pace of the slower
+// neighbouring leg, so a fast approach cannot overshoot into a slow stop.
 const tangents = stops.map((s, i) => {
-  const a = stops[Math.max(0, i - 1)], b = stops[Math.min(stops.length - 1, i + 1)];
-  return s.v.map((_, k) => (i === 0 || i === stops.length - 1 ? 0 : (b.v[k] - a.v[k]) / (b.at - a.at)));
+  if (i === 0 || i === stops.length - 1) return s.v.map(() => 0);
+  const a = stops[i - 1], b = stops[i + 1];
+  return [0, 3].flatMap((k) => {
+    const [from, at, to] = [a, s, b].map((o) => new THREE.Vector3().fromArray(o.v, k));
+    const most = 1.5 * Math.min(from.distanceTo(at) / (s.at - a.at), at.distanceTo(to) / (b.at - s.at));
+    return to.sub(from).divideScalar(b.at - a.at).clampLength(0, most).toArray();
+  });
 });
 
 export function pose(p, tall, out) {
@@ -65,14 +71,14 @@ export function pose(p, tall, out) {
 }
 
 // --- one day -----------------------------------------------------------------
-// sun: compass bearing and height in degrees. Colours are sRGB as they should land on screen.
+// sun: compass bearing and height in degrees. Colours are sRGB, before exposure and the film curve.
 const light = {
-  dawn: { sun: [-37, 6], zenith: "#4d84b3", horizon: "#a3b4bd", glow: "#cf8f58", key: ["#ffc48a", 3.2], sky: ["#a9c3d6", 1.9], ground: "#5a605e", deep: "#1c2c33", air: 0.0017, mist: 0.0075, top: 2.6, cloud: 0.5, stars: 0 },
-  gold: { sun: [-118, 19], zenith: "#6fa3c9", horizon: "#d3d6cd", glow: "#e6b06d", key: ["#ffd29a", 3.5], sky: ["#a8c4da", 1.35], ground: "#776a58", deep: "#1f3a40", air: 0.0014, mist: 0.0048, top: 3.4, cloud: 0.8, stars: 0 },
-  high: { sun: [-128, 32], zenith: "#7faccb", horizon: "#d9ddd8", glow: "#8a7a5c", key: ["#ffe6c4", 3.0], sky: ["#b9ccda", 1.5], ground: "#7d7566", deep: "#234044", air: 0.0014, mist: 0.004, top: 4, cloud: 0.9, stars: 0 },
-  mist: { sun: [-120, 44], zenith: "#a9bbc1", horizon: "#cfd6d3", glow: "#26241f", key: ["#fff0da", 1.7], sky: ["#c9d5d8", 2.0], ground: "#6d7568", deep: "#1f3230", air: 0.0046, mist: 0.024, top: 3.4, cloud: 0.3, stars: 0 },
-  veil: { sun: [-84, 14], zenith: "#8d97a8", horizon: "#c5b7b0", glow: "#7d5136", key: ["#ffcaa0", 1.2], sky: ["#b4b4bf", 1.5], ground: "#645a56", deep: "#262d36", air: 0.007, mist: 0.045, top: 5, cloud: 0.4, stars: 0 },
-  dusk: { sun: [-66, 2.4], zenith: "#26375f", horizon: "#75596c", glow: "#e87a40", key: ["#ff8a4a", 1.0], sky: ["#5a6488", 0.95], ground: "#3a2f36", deep: "#0e1524", air: 0.0021, mist: 0.0065, top: 2.4, cloud: 1, stars: 0.12 },
+  dawn: { sun: [-37, 6], zenith: "#4d84b3", horizon: "#a3b4bd", glow: "#bb7f50", key: ["#ffc48a", 3.4], sky: ["#a9c3d6", 1.9], ground: "#5a605e", deep: "#1c2c33", air: 0.0013, mist: 0.0038, top: 2.6, cloud: 0.5, stars: 0 },
+  gold: { sun: [-118, 19], zenith: "#5f97c2", horizon: "#c6cdc8", glow: "#d9a25f", key: ["#ffcb8c", 4.4], sky: ["#a8c4da", 1.35], ground: "#776a58", deep: "#1f3a40", air: 0.0011, mist: 0.0034, top: 3.4, cloud: 0.8, stars: 0 },
+  high: { sun: [-128, 32], zenith: "#6ea2c6", horizon: "#c9d2d0", glow: "#8a7a5c", key: ["#ffe0b8", 4.0], sky: ["#b9ccda", 1.4], ground: "#7d7566", deep: "#234044", air: 0.0011, mist: 0.0028, top: 4, cloud: 0.9, stars: 0 },
+  mist: { sun: [-120, 44], zenith: "#a9bbc1", horizon: "#c2cbc9", glow: "#4a4236", key: ["#ffecd2", 2.9], sky: ["#c9d5d8", 1.6], ground: "#6d7568", deep: "#1f3230", air: 0.0036, mist: 0.016, top: 3.4, cloud: 0.3, stars: 0 },
+  veil: { sun: [-84, 14], zenith: "#8d97a8", horizon: "#c5b7b0", glow: "#7d5136", key: ["#ffcaa0", 1.2], sky: ["#b4b4bf", 1.5], ground: "#645a56", deep: "#262d36", air: 0.0052, mist: 0.026, top: 5, cloud: 0.4, stars: 0 },
+  dusk: { sun: [-66, 2.4], zenith: "#22355c", horizon: "#665664", glow: "#e6823c", key: ["#ff9348", 1.5], sky: ["#5a6488", 0.95], ground: "#3a2f36", deep: "#0e1524", air: 0.0015, mist: 0.0032, top: 2.2, cloud: 1, stars: 0.12 },
   night: { sun: [-74, 16], zenith: "#081022", horizon: "#263a55", glow: "#31465f", key: ["#b9cff0", 1.0], sky: ["#3a5078", 0.85], ground: "#141a26", deep: "#04080f", air: 0.0028, mist: 0.0075, top: 2.4, cloud: 0.5, stars: 1 },
 };
 const day = [[0, "dawn"], [1, "dawn"], [2, "gold"], [5.6, "gold"], [7, "high"], [8, "mist"], [8.32, "mist"], [8.52, "veil"], [8.74, "dusk"], [9.25, "dusk"], [9.8, "night"], [10, "night"]];
@@ -115,8 +121,10 @@ export function setLight(p, sun, ambient) {
   U.uMistTop.value = now.top;
   U.uCloud.value = now.cloud;
   U.uStars.value = now.stars;
+  U.uSkyLight.value.copy(now.sky);
+  U.uGround.value.copy(now.ground).multiplyScalar(0.8);
   sun.color.copy(now.key);
   ambient.color.copy(now.sky);
-  ambient.groundColor.copy(now.ground).multiplyScalar(0.8);
+  ambient.groundColor.copy(U.uGround.value);
   return THREE.MathUtils.smoothstep(p, 8.44, 8.76);
 }

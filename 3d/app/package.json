@@ -5,7 +5,7 @@
   "scripts": {
     "build": "rm -rf ../assets && vite build",
     "dev": "vite build --watch & python3 -m http.server 8080 --directory ../..",
-    "models": "python3 blender/build.py && node blender/pack.js"
+    "models": "python3 blender/build.py && python3 blender/textures.py && python3 blender/foliage.py && node blender/pack.js"
   },
   "dependencies": {
     "three": "^0.188.0"

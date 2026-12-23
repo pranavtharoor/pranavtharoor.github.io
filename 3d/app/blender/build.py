@@ -91,13 +91,60 @@ def paving(p, rng, half, z):
 
 def lamp_bowl(scale=1.0):
     prof = [(0.03, -0.1), (0.07, -0.08), (0.13, -0.03), (0.19, 0.05), (0.2, 0.08), (0.17, 0.08), (0.12, 0.03), (0.02, 0.015)]
-    v, f = lathe(prof, 14)
+    v, f = lathe(prof, 36)
+    flute = 1 + 0.09 * (np.abs(np.cos(np.arctan2(v[:, 1], v[:, 0]) * 4.5)) - 0.6)
+    v[:, :2] *= np.where(np.arange(len(v)) < 36 * 4, flute, 1)[:, None]
     return v * scale, f
+
+
+def outline(u):
+    """Points on an octagon of unit inradius. u counts faces: 0 is the middle of one, 0.5 the corner after it."""
+    k = np.round(u)
+    a, t = k * TAU / 8, (u - k) * 2 * math.tan(TAU / 16)
+    return np.stack([np.cos(a) - np.sin(a) * t, np.sin(a) + np.cos(a) * t], -1)
+
+
+def blocks(p, rng, z0, z1, cuts, joint=0.02):
+    """One octagonal course laid as separate blocks, each with softened edges and its own piece of granite."""
+    n = max(3, int((z1 - z0) / 0.12))
+    off = rng.uniform(-50, 50, 3)
+    for a, b in zip(cuts, [*cuts[1:], cuts[0] + 8]):
+        u = np.unique(np.concatenate([np.linspace(a + 0.012, b - 0.012, 20), [a + 0.045, b - 0.045], np.arange(math.ceil(a - 0.5), b - 0.5) + 0.5]))
+        ends = np.array([-0.2, *([-joint] + [0] * (len(u) - 2) + [-joint]), -0.2])
+        ring = outline(np.array([u[0], *u, u[-1]]))
+        z = np.array([z0, *np.linspace(z0 + joint, z1 - joint, n), z1])
+        soft = np.array([-joint * 1.3, *([0] * n), -joint * 1.3])
+        r = np.interp(z, [z0, z1], [shaft(z0), shaft(z1)]) * (1 + rng.normal(0, 0.004))
+        v = np.concatenate([(r[:, None, None] + soft[:, None, None] + ends[None, :, None]) * ring[None], np.broadcast_to(z[:, None, None], (len(z), len(ring), 1))], -1).reshape(-1, 3)
+        d = v * [1, 1, 0] / np.linalg.norm(v[:, :2], axis=1, keepdims=True)
+        v = v + d * (0.012 * fbm(v * 2.4 + off, 4, 3))[:, None]
+        m = len(ring)
+        p.add((v, [[k * m + i, k * m + i + 1, (k + 1) * m + i + 1, (k + 1) * m + i] for k in range(len(z) - 1) for i in range(m - 1)]))
+
+
+def petal(path, width, cup, thick=0.03):
+    """A carved petal: closed, pointed, hollowed across. path runs (radius, z) from foot to tip."""
+    path, n, m = np.asarray(path), len(path), 7
+    x, t = np.linspace(-1, 1, m), np.linspace(0, 1, n)
+    half = width * np.sin(math.pi * (0.22 + 0.78 * t)) ** 0.75 + 0.003  # never quite a point: that has no normal
+    skins = []
+    for deep in (0, thick):
+        r = path[:, 0][:, None] - cup * x**2 * np.sin(math.pi * np.minimum(1, t + 0.25))[:, None] - deep * (1 - 0.7 * x**2)
+        ridge = 0.018 * np.exp(-((x / 0.18) ** 2)) * (deep == 0)
+        a = half[:, None] * x / path[:, 0][:, None]
+        skins.append(np.stack([(r + ridge) * np.cos(a), (r + ridge) * np.sin(a), np.broadcast_to(path[:, 1][:, None], r.shape)], -1))
+    v = np.concatenate(skins).reshape(-1, 3)
+    at = lambda s, i, j: s * n * m + i * m + j
+    f = [[at(0, i, j), at(0, i, j + 1), at(0, i + 1, j + 1), at(0, i + 1, j)] for i in range(n - 1) for j in range(m - 1)]
+    f += [[at(1, i, j), at(1, i + 1, j), at(1, i + 1, j + 1), at(1, i, j + 1)] for i in range(n - 1) for j in range(m - 1)]
+    for j, s in ((0, 1), (m - 1, 0)):
+        f += [[at(s, i, j), at(1 - s, i, j), at(1 - s, i + 1, j), at(s, i + 1, j)] for i in range(n - 1)]
+    return v, f
 
 
 def tower():
     rng = np.random.default_rng(11)
-    p = Part(11)
+    p, fine = Part(11), Part(12)  # fine: small carving, thinned less when packed
     ghat(p, rng, 5.2, 1.5, 6)
     paving(p, rng, 4.2, 1.5)
     # Plinth: square, then octagonal mouldings.
@@ -112,10 +159,12 @@ def tower():
     p.add(lathe(ring(1.7, 2.35, 0.34, 0.12), 8, 8, rough=0.012, seed=1))
     p.add(lathe([(1.62, 2.69), (1.42, 2.78), (1.36, 2.9), (1.36, 3.0)], 8, 8, rough=0.01, seed=2))
     # Shaft, course by course, with a lamp tier every four or five.
+    p.add(lathe([(shaft(2.9) - 0.05, 2.9), (shaft(15.3) - 0.05, 15.3)], 8))  # a solid core, so no light comes through the joints
     z, k = 3.0, 0
     while z < 15.2:
         h = rng.uniform(0.44, 0.6)
-        p.add(course(shaft(z), shaft(z + h), z, z + h, 8, 6, 0.012, rng.integers(1e9), 0.018), r=rot(rz=rng.normal(0, 0.008)))
+        # Joints stagger from course to course, and keep off the faces that carry dates.
+        blocks(p, rng, z, z + h, [f + (0.27 if (f // 2 + k) % 2 else -0.27) + rng.normal(0, 0.03) for f in (1, 3, 5, 7)])
         z += h
         k += 1
     lamps = []
@@ -127,34 +176,49 @@ def tower():
         for i in range(8):
             a = (i + 0.5) * TAU / 8
             R = rot(rz=a)
-            arm = spline([(r - 0.1, 0, tz - 0.46), (r + reach * 0.35, 0, tz - 0.44), (r + reach * 0.75, 0, tz - 0.26), (r + reach, 0, tz - 0.06)], 12)
-            p.add(sweep(arm, np.linspace(0.155, 0.085, 12), 4, 0.8, tilt=math.pi / 4), r=R)
-            drop = spline([(r - 0.05, 0, tz - 0.98), (r + 0.1, 0, tz - 0.8), (r + 0.3, 0, tz - 0.52)], 7)
-            p.add(sweep(drop, np.linspace(0.07, 0.09, 7), 4, 0.9, tilt=math.pi / 4), r=R)
+            # An eight-sided arm with collars, and under it a square stem that ends in a scroll.
+            arm = spline([(r - 0.1, 0, tz - 0.46), (r + reach * 0.35, 0, tz - 0.44), (r + reach * 0.75, 0, tz - 0.26), (r + reach, 0, tz - 0.06)], 61)
+            p.add(sweep(arm[::6], np.linspace(0.125, 0.07, 11), 8, tilt=TAU / 16), r=R)
+            for i0, wide in ((22, 0.142), (28, 0.128), (54, 0.108)):
+                p.add(sweep(arm[i0 : i0 + 4], [wide * 0.86, wide, wide, wide * 0.86], 8, tilt=TAU / 16), r=R)
+            drop = spline([(r + 0.06, 0, tz - 0.98), (r + 0.17, 0, tz - 0.86), (r + 0.24, 0, tz - 0.7), (r + 0.4, 0, tz - 0.5)], 9)
+            p.add(sweep(drop, np.linspace(0.07, 0.1, 9), 4, 0.9, tilt=math.pi / 4), r=R)
+            roll = [(0.02, -0.1), (0.045, -0.1), (0.05, -0.075), (0.09, -0.075), (0.105, -0.06), (0.105, 0.06), (0.09, 0.075), (0.05, 0.075), (0.045, 0.1), (0.02, 0.1)]
+            fine.add(lathe(roll, 14), R @ np.array([r * 1.06 + 0.04, 0, tz - 1.0]), R @ rot(rx=math.pi / 2))
             at = R @ np.array([r + reach, 0, tz])
             p.add(lamp_bowl(1.05 - 0.05 * t), at)
             lamps.append(at + [0, 0, 0.17])
+        # A ledge hung with lotus petals, a string of beads above it, and a medallion on every face without a date.
+        for i in range(40):
+            u = (i + 0.5) / 5
+            v, f = petal([(r + 0.05 + 0.03 * math.sin(q * 3) - 0.08 * q**4, tz - 0.6 - 0.24 * q) for q in np.linspace(0, 1, 6)], 0.098, 0.022, 0.02)
+            c = np.linalg.norm(outline(np.array(u)))
+            fine.add((v + [(c - 1) * r, 0, 0], [q[::-1] for q in f[: 5 * 6]]), r=rot(rz=u * TAU / 8))
+            x, y = outline(np.array(u)) * (r + 0.075)
+            fine.add(lathe([(0.012, -0.03), (0.035, -0.014), (0.038, 0.008), (0.02, 0.032), (0.004, 0.038)], 8), (x, y, tz - 0.15))
+        for i in range(8):
+            if i % 8 != (2 * t - 2) % 8:
+                a, rr = i * TAU / 8, shaft(tz - 1.5)
+                fine.add(rosette(0.29 - 0.015 * t, 0.05, 8, 7), (rr * math.cos(a), rr * math.sin(a), tz - 1.5), rot(rz=a + math.pi / 2) @ UPRIGHT)
         # The date each role began, cut on the face the climb looks at.
         th = -math.pi / 2 + t * math.pi / 2
         R = rot(rz=th + math.pi / 2) @ UPRIGHT
         rr = shaft(tz - 1.4) + 0.004
         for word, size, drop in zip(DATES[t].split(), (0.2 - 0.012 * t, 0.37 - 0.03 * t), (1.27, 1.66)):
-            p.add(text(word, size, 0.02, CARVED, 4), (rr * math.cos(th), rr * math.sin(th), tz - drop), R, color=(1, 0, 1))
+            fine.add(text(word, size, 0.02, CARVED, 4), (rr * math.cos(th), rr * math.sin(th), tz - drop), R, color=(1, 0, 1))
     top = 15.25
     p.add(lathe([(0.6, top - 0.1), (0.86, top + 0.02), (0.95, top + 0.12), (0.95, top + 0.22), (0.6, top + 0.3), (0.36, top + 0.44), (0.34, top + 0.6), (0.62, top + 0.8), (0.86, top + 1.0),
                  (0.9, top + 1.12), (0.8, top + 1.12), (0.55, top + 0.96), (0.05, top + 0.9)], 16, 2, rough=0.006, seed=77))
     lamps.append(np.array([0, 0, top + 1.45]))
-    for i in range(16):
-        a = i * TAU / 16
-        R = rot(rz=a)
-        petal = spline([(0.42, 0, top + 0.55), (0.7, 0, top + 0.66), (0.92, 0, top + 0.86), (1.0, 0, top + 1.06)], 7)
-        p.add(sweep(petal, [0.1, 0.14, 0.13, 0.03], 5, 0.35) if False else sweep(petal, np.interp(np.linspace(0, 1, 7), [0, 0.5, 1], [0.08, 0.15, 0.02]), 6, 1.0), r=R)
+    for i in range(24):  # the crown: two rings of petals round the bowl
+        out = 0.07 if i % 2 else 0
+        fine.add(petal(spline([(0.4 + out, top + 0.5), (0.72 + out, top + 0.64), (0.93 + out, top + 0.86), (1.0 + 1.5 * out, top + 1.08 - out)], 9), 0.17, 0.07, 0.05), r=rot(rz=i * TAU / 24))
     for i in range(22):
         a, d = rng.uniform(0, TAU), rng.uniform(10.3, 12.5)
         r = rng.uniform(0.3, 1.25)
         p.add(boulder(r, rng.integers(1e9), 4), (d * math.cos(a), d * math.sin(a), rng.uniform(-0.25, 0.1) * r), rot(rz=rng.uniform(0, 6)))
-    o = p.object("tower", 38)
-    finish_stone(o, 2.6, lamps, 9)
+    for o in [p.object("tower", 38), fine.object("tower-carving", 38)]:
+        finish_stone(o, 2.6, lamps, 9)
     np.savetxt(os.path.join(OUT, "tower-lamps.txt"), np.array(lamps), fmt="%.3f")
 
 
@@ -312,6 +376,10 @@ def aim(d, spin=0.0):
 def frangipani():
     rng = np.random.default_rng(6)
     wood, leaves = Part(1), Part(2)
+    # Rounded petals, each tucked under the next like a pinwheel; yellow at the throat.
+    k, half = np.linspace(0, 1, 5), 0.036 * np.array([0.12, 0.62, 1, 0.92, 0.35])
+    petal = np.stack([np.stack([0.074 * k, e * half, 0.026 * k**1.5 + 0.011 * e * k], -1) for e in (-1, 1)], 1).reshape(-1, 3), [[i, i + 2, i + 3, i + 1] for i in range(0, 8, 2)]
+    blush = np.repeat(np.array([0.95, 0.5, 0.06]) + (np.array([0.9, 0.87, 0.78]) - [0.95, 0.5, 0.06]) * np.clip(k * 2.2 - 0.2, 0, 1)[:, None], 2, 0)
 
     def grow(at, d, L, r, depth):
         bend = rng.normal(0, 0.12, 3)
@@ -319,18 +387,20 @@ def frangipani():
         path = spline([at, at + d * L * 0.5 + bend * L, end], 7)
         wood.add(sweep(path, np.linspace(r, r * 0.8, 7), 9 if depth < 3 else 6), color=np.array([0.3, 0.27, 0.23]) * rng.uniform(0.85, 1.1))
         if depth == 6:
-            for i in range(8):
+            for i in range(11):  # a whorl at the tip, older leaves lower and yellower, midrib pale
                 a = i * 2.4 + rng.uniform(-0.3, 0.3)
-                out = np.array([math.cos(a), math.sin(a), rng.uniform(0.05, 0.75)])
-                g = np.array([0.1, 0.19, 0.055]) * rng.uniform(0.75, 1.45)
-                leaves.add(leaf(rng.uniform(0.3, 0.46), 0.062, rng.uniform(0.15, 0.5)), end, aim(out), color=g)
+                out = np.array([math.cos(a), math.sin(a), 0.95 - 0.11 * i + rng.uniform(-0.15, 0.15)])
+                g = np.array([0.085, 0.175, 0.045]) * rng.uniform(0.75, 1.35) + np.array([0.09, 0.05, 0]) * (rng.random() < 0.08)
+                leaves.add(leaf(rng.uniform(0.32, 0.5) * (0.7 + 0.03 * i), 0.068, rng.uniform(0.25, 0.6), 0.3, 4), end - d * 0.012 * i, aim(out))
+                leaves.c[-1] = np.tile([g, g * 1.7 + 0.03, g], (5, 1))
             if rng.random() < 0.6:
-                for _ in range(4):
-                    c = end + rng.normal(0, 0.06, 3) + d * 0.13
+                for _ in range(5):
+                    c = end + rng.normal(0, 0.06, 3) + d * 0.15
                     R = aim(d + rng.normal(0, 0.4, 3)) @ rot(ry=math.pi / 2)
                     for i in range(5):
                         a = i * TAU / 5
-                        leaves.add(leaf(0.075, 0.026, -0.25, 0.1, 2), c, R @ rot(rz=a), color=(0.92, 0.86, 0.68))
+                        leaves.add(petal, c, R @ rot(rz=a))
+                        leaves.c[-1] = blush
             return
         n = 3 if depth in (0, 1, 3) else 2
         spin = rng.uniform(0, TAU)
@@ -347,38 +417,8 @@ def frangipani():
     finish_plain(leaves.object("leaves", 0), 0.8, 0.45)
 
 
-def palm():
-    rng = np.random.default_rng(8)
-    wood, leaves = Part(1), Part(2)
-    path = spline([(0, 0, -0.3), (0.35, 0, 2.5), (0.95, 0, 5.5), (1.25, 0, 8.4)], 10)
-    wood.add(sweep(path, np.interp(np.linspace(0, 1, 10), [0, 0.12, 1], [0.24, 0.155, 0.1]), 6), color=(0.2, 0.17, 0.14))
-    top = path[-1]
-    for i in range(19):
-        a = i * 2.4
-        lift = 1.25 - i / 19 * 1.75
-        d = np.array([math.cos(a), math.sin(a), 0])
-        L = rng.uniform(2.7, 3.4)
-        n = 20
-        t = np.linspace(0, 1, n)
-        rib = top + d * (L * np.sin(t * 1.25) / 1.0)[:, None] * 0.9 + np.array([0, 0, 1]) * (lift * L * 0.42 * t - 1.7 * t**2.2)[:, None]
-        wood.add(sweep(rib[::4], np.linspace(0.035, 0.008, len(rib[::4])), 3), color=(0.2, 0.2, 0.08))
-        g = np.array([0.075, 0.12, 0.04]) * rng.uniform(0.75, 1.3)
-        side = np.cross(d, [0, 0, 1])
-        for k in range(2, n):
-            tan = rib[min(k + 1, n - 1)] - rib[k - 1]
-            tan /= np.linalg.norm(tan)
-            ln = 0.72 * math.sin(math.pi * (0.12 + 0.83 * t[k])) + 0.1
-            for s in (-1, 1):
-                out = side * s * 0.8 + tan * 0.55 + np.array([0, 0, -0.42 + rng.normal(0, 0.08)])
-                out /= np.linalg.norm(out)
-                q, w = rib[k], tan * 0.042
-                leaves.add((np.array([q - w, q + w, q + out * ln + [0, 0, -0.14 * ln]]), [[0, 1, 2]]), color=g)
-    finish_plain(wood.object("wood", 60), 1.0)
-    finish_plain(leaves.object("leaves", 0), 1.0, 0.45)
-
-
 def shore():
-    """Small instanced plants: lily pad, lotus, reeds, and a clump of canopy for far islands."""
+    """Small instanced plants: lily pad, lotus, reeds, and the ground for the far islands."""
     rng = np.random.default_rng(9)
     n, v, f = 26, [[0, 0, 0.012]], []
     for r in (0.55, 0.93, 1.0):
@@ -418,13 +458,14 @@ def shore():
         s = np.array([-math.sin(a), math.cos(a), 0]) * 0.014 * (1 - t**2 * 0.95)
         reeds.add((np.concatenate([c - s, c + s]), [[i, i + 6, i + 7, i + 1] for i in range(5)]), color=np.array([0.17, 0.18, 0.08]) * rng.uniform(0.6, 1.3))
     reeds.object("reeds", 0)
-    clump = Part()
-    for _ in range(9):
-        q = rng.normal(0, 1, 3) * [1.3, 1.3, 0.5]
-        cv, cf = boulder(rng.uniform(0.9, 1.5), rng.integers(1e9), 3, 0.85, 0.2)
-        cv = cv * (1 + 0.16 * fbm(cv * 3.1 + q, 3, 4))[:, None]
-        clump.add((cv, cf), q + [0, 0, 1.6], color=np.array([0.07, 0.1, 0.04]) * rng.uniform(0.7, 1.3))
-    finish_plain(clump.object("clump", 0), 1.6, 0.3)
+    # The ground an island stands on: one metre across, stretched to fit.
+    k, m = np.meshgrid(np.linspace(0, 1, 9), np.arange(44), indexing="ij")
+    a = m * TAU / 44
+    q = np.stack([np.cos(a), np.sin(a), 0 * a], -1)
+    rr = k * (1 + 0.16 * fbm(q * 1.4, 3, 5))
+    v = np.stack([rr * np.cos(a), rr * np.sin(a), np.clip(1 - k**2.6, 0, 1) * (1 + 0.3 * fbm(q * k[..., None] * 3, 2, 8)) - 0.32], -1)
+    f = [[i * 44 + j, (i + 1) * 44 + j, (i + 1) * 44 + (j + 1) % 44, i * 44 + (j + 1) % 44] for i in range(8) for j in range(44)]
+    Part().add((v.reshape(-1, 3), f), color=(0, 0.7, 0)).object("mound", 0)
 
 
 # --- grey heron: one topology, two poses ---------------------------------------------------
@@ -465,18 +506,48 @@ def heron():
                 if not folded:
                     toe = np.array([-0.09, math.sin(a) * 0.012, 0])
                 p.add(sweep([foot, foot + toe * 0.5 + [0, 0, 0.006], foot + toe], [0.007, 0.006, 0.002], 5), color=(0.2, 0.16, 0.09))
-            # Folded wing: three overlapping rows of feathers that vanish into the shoulder in flight.
-            for row, (count, L0, wd, z0, tone) in enumerate([(9, 0.4, 0.034, -0.02, 0.35), (9, 0.27, 0.036, 0.03, 0.8), (7, 0.17, 0.036, 0.075, 1.15)]):
-                for i in range(count):
-                    k = i / (count - 1)
-                    at = np.array([0.12 - 0.13 * k - row * 0.004, side * (0.098 + 0.01 * row - 0.02 * abs(k - 0.4)), z0 + 0.075 - 0.13 * k * (1 - row * 0.1) + (1 - k) * 0.02])
-                    d = np.array([-1, side * (-0.06 - 0.06 * k), -0.36 - 0.1 * k + 0.1 * row])
-                    lv, lf = leaf(L0 * (1 - 0.18 * k), wd, 0.05, -0.35, 5)
-                    R = aim(d) @ rot(rx=side * -1.35)
-                    lv = lv @ R.T + at
-                    if not folded:
-                        lv = np.zeros_like(lv) + [0.05, 0, 0]
-                    p.add((lv, lf), color=grey * tone * (0.9 + 0.2 * ((i * 7) % 3) / 2))
+            # Feathers lie along the bird's own surface, each row tucked under the one in front of it.
+            def skin(t, a, lift):
+                x = np.clip(t, 0.012, 1) * (N - 1)
+                c, r = [np.stack([np.interp(x, np.arange(N), q) for q in m.T], -1) for m in (path, np.maximum(s[:, 2:], 0.002))]
+                along = np.stack([np.interp(x + 0.5, np.arange(N), q) - np.interp(x - 0.5, np.arange(N), q) for q in path.T], -1)
+                along /= np.linalg.norm(along, axis=1, keepdims=True)
+                up = np.cross(along, [0, 1, 0])
+                out = side * 0.82 * np.cos(a) * np.array([0, 1.0, 0]) + math.sin(a) * up
+                return c + out * (r + lift[:, None]), side * -math.sin(a) * np.array([0, 1.0, 0]) + math.cos(a) * up
+
+            def feather(t0, a, L, wd, lift, col, tip):
+                n = 5
+                k = np.linspace(0, 1, n)
+                mid, across = skin(t0 - k * L / 2.06, a, lift + 0.007 * k)
+                half = (wd * np.sin(math.pi * np.minimum(1, 0.16 + 0.78 * k)) ** 0.7)[:, None]
+                edge = skin(t0 - k * L / 2.06, a, lift + 0.007 * k - 0.003)[0]
+                lv = np.stack([edge - across * half, mid, edge + across * half], 1).reshape(-1, 3)
+                lf = [q for i in range(0, 3 * n - 3, 3) for q in ([i, i + 3, i + 4, i + 1], [i + 1, i + 4, i + 5, i + 2])]
+                p.add((lv, lf))
+                p.c[-1] = np.repeat(np.asarray(col) * (1 - k[:, None]) + np.asarray(tip) * k[:, None], 3, 0) * np.tile([[1.12], [0.8], [1.12]], (n, 1))
+
+            jig = lambda i: 0.9 + 0.2 * ((i * 7) % 5) / 4
+            for i in range(6):  # flight feathers, black
+                feather(0.125 - 0.004 * i, -0.42 + 0.12 * i, 0.25 - 0.012 * i, 0.017, 0.002 + 0.002 * i, ink * 1.4, ink)
+            for i in range(8):
+                feather(0.18 - 0.003 * i, -0.4 + 0.12 * i, 0.2 - 0.01 * i, 0.02, 0.008 + 0.001 * i, grey * 0.5 * jig(i), grey * 0.4)
+            rows = 9
+            for row in range(rows):  # coverts, smaller and paler towards the shoulder
+                k = row / (rows - 1)
+                for i in range(8):
+                    feather(0.165 + 0.012 * row, -0.5 + 0.145 * (i + 0.5 * (row % 2)), 0.085 - 0.035 * k, 0.018 - 0.004 * k, 0.013 + 0.0006 * row, grey * (0.95 + 0.25 * k) * jig(i + row), grey * (1.25 + 0.4 * k))
+            for i in range(7):  # the dark patch at the bend of the wing
+                feather(0.288 - 0.006 * (i % 3), -0.45 + 0.11 * i, 0.055, 0.014, 0.019, ink * 1.3, ink)
+            for row in range(13):  # back
+                for i in range(5):
+                    feather(0.07 + 0.0185 * row, 0.62 + 0.21 * (i + 0.5 * (row % 2)), 0.09 - 0.0025 * row, 0.02, 0.004 + 0.0012 * row, grey * jig(i + 2 * row), grey * 1.3)
+            for i in range(9):  # long loose plumes over the back, and at the breast
+                feather(0.27 - 0.007 * i, 0.45 + 0.1 * i, 0.22 + 0.02 * (i % 3), 0.0045, 0.022, pale * 0.7, pale)
+                top = skin(np.array([0.36 + 0.012 * i]), -1.25 + 0.05 * (i % 4), np.array([-0.004]))[0][0]
+                hang = np.array([0.03, side * 0.012, -1]) if folded else np.array([-1, side * 0.03, -0.12])
+                q = top + hang * (0.11 + 0.02 * (i % 4)) * np.linspace(0, 1, 5)[:, None] + np.array([0.016, 0, 0]) * np.sin(np.linspace(0, 3, 5))[:, None] * folded
+                p.add(sweep(q, [0.0035, 0.0045, 0.0035, 0.002, 0.0006], 4, 1), color=pale)
         return p
 
     a = build(stand, [(-0.02, 0.05, -0.03), (0.02, 0.05, -0.16), (0.0, 0.05, -0.27), (-0.015, 0.05, -0.42), (0.0, 0.05, -0.555)], True)
@@ -566,9 +637,9 @@ def lantern():
 # --- granite hills around the water, after Ramanagara and the hero frame ---------------------------
 def hills():
     rng = np.random.default_rng(15)
-    na, nr = 720, 46
+    na, nr = 1440, 72
     a = np.linspace(0, TAU, na, endpoint=False)
-    r = 330 + (np.linspace(0, 1, nr) ** 1.25) * 1500
+    r = 330 + (np.linspace(0, 1, nr) ** 1.35) * 1500
     A, Rr = np.meshgrid(a, r)
     P = np.stack([Rr * np.cos(A), Rr * np.sin(A), 0 * A], -1)
     d = (Rr - 330) / 1500
@@ -583,21 +654,28 @@ def hills():
         dist = np.sqrt((q**2).sum(-1)) * (1 + 0.24 * noise(P / 70 + ca, 5))
         dome = H * np.clip(1 - dist**2.3, 0, 1) ** 0.72
         h = np.maximum(h, 0.0) + dome * np.clip(1 - h / (H * 1.9), 0, 1)
-    h += 0.05 * h * fbm(P / 24, 4, 9) + 7 * np.clip(d * 6, 0, 1) * fbm(P / 38, 4, 12)
+    # Water has been at the granite: ribs and gullies that deepen down the slope.
+    warp = P + 26 * vnoise(P / 90, 2, 21)
+    rib = 1 - np.abs(fbm(warp / 46, 4, 9))
+    steep = np.clip(h / 60, 0, 1)
+    h += steep * (9 * (rib - 0.75) + 4.5 * fbm(P / 17, 3, 11)) + 7 * np.clip(d * 6, 0, 1) * fbm(P / 38, 4, 12)
     h = np.where(np.arange(nr)[:, None] < 2, -2 + np.arange(nr)[:, None], np.maximum(h, 0.6))
     P[..., 2] = h
     f = [[k * na + i, (k + 1) * na + i, (k + 1) * na + (i + 1) % na, k * na + (i + 1) % na] for k in range(nr - 1) for i in range(na)]
-    # Bare rock where steep or high, scrub below.
-    gy, gx = np.gradient(h, axis=0) / np.gradient(Rr, axis=0), np.gradient(h, axis=1) / (Rr * TAU / na)
+    gy, gx = np.gradient(h, axis=0) / np.gradient(Rr, axis=0), (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * Rr * TAU / na)
     slope = np.hypot(gx, gy)
-    rock = np.clip((slope - 0.45) * 2.2 + 0.35 * fbm(P / 40, 3, 3) + (h - 90) / 260, 0, 1)[..., None]
-    c = rock * np.array([0.3, 0.27, 0.25]) + (1 - rock) * np.array([0.07, 0.095, 0.045]) * (1 + 0.4 * fbm(P / 14, 3, 6)[..., None])
+    # Read by the site's land shader: R bare rock where steep or high, G how open to the sky.
+    rock = np.clip((slope - 0.5) * 1.5 + 0.3 * fbm(P / 40, 3, 3) + (h - 90) / 300, 0, 1)
+    soft = h
+    for _ in range(3):
+        soft = sum(np.roll(soft, k, 1) for k in range(-5, 6)) / 11
+        soft = (np.vstack([soft[:1], soft[:-1]]) + soft + np.vstack([soft[1:], soft[-1:]])) / 3
     p = Part()
-    p.add((P.reshape(-1, 3), f), color=c.reshape(-1, 3))
+    p.add((P.reshape(-1, 3), f), color=np.stack([rock, np.clip(0.78 + (h - soft) / 26, 0.25, 1), 0 * h], -1).reshape(-1, 3))
     p.object("hills", 0)
 
 
-ALL = [ruin, letters, tower, gate, pavilion, frangipani, palm, shore, heron, coracle, lantern, hills]
+ALL = [ruin, letters, tower, gate, pavilion, frangipani, shore, heron, coracle, lantern, hills]
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

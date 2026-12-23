@@ -115,14 +115,6 @@ def lathe(profile, sides=8, sub=1, phase=None, rough=0.0, seed=0, cap=True):
     return v, f
 
 
-def course(r0, r1, z0, z1, sides=8, sub=4, rough=0.012, seed=0, joint=0.02, rows=None):
-    """One masonry course with softened top and bottom edges, so joints read as shadow."""
-    n = rows or max(2, int((z1 - z0) / 0.2))
-    zs = np.linspace(z0 + joint, z1 - joint, n)
-    prof = [(r0 - joint * 1.3, z0)] + [(r0 + (r1 - r0) * (z - z0) / (z1 - z0), z) for z in zs] + [(r1 - joint * 1.3, z1)]
-    return lathe(prof, sides, sub, rough=rough, seed=seed)
-
-
 def sweep(path, radii, sides=8, flat=1.0, up=(0, 0, 1), cap=True, tilt=0.0):
     """Tube along a path. flat squashes it across `up`."""
     P = np.asarray(path, float)

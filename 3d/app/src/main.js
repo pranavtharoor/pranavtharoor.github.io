@@ -1,19 +1,16 @@
 import * as THREE from "three";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { Heron } from "./heron.js";
 import { COVE, GATES, LAST, PAVILION, pose, setLight, TIERS, TOWER } from "./journey.js";
-import { plain, sky, textures, U, Water } from "./materials.js";
+import { Lens } from "./lens.js";
+import { lite, plain, REACH, sky, SPAN, textures, TOUCH, U } from "./materials.js";
 import { ambience, ring } from "./sound.js";
+import { Water } from "./water.js";
 import { loadDawn, loadDusk, loadGates, loadTower } from "./world.js";
 
 const $ = (s) => document.querySelector(s);
 const root = document.documentElement;
 const { damp, clamp, smoothstep } = THREE.MathUtils;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const lite = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
 
 // Same photographs, order and wording as the Off the Clock strip on the main site.
 const PHOTOS = [
@@ -61,48 +58,26 @@ function sail() {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0, 1); // switches on the shared air shader
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 4000);
-  camera.layers.enable(1);
   const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
-  Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 130 });
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.035;
+  Object.assign(sun.shadow.camera, { left: -SPAN / 2, right: SPAN / 2, top: SPAN / 2, bottom: -SPAN / 2, near: 1, far: 1 + REACH });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
   const ambient = new THREE.HemisphereLight();
   const dome = sky();
   const water = new Water();
-  scene.add(sun, sun.target, ambient, dome, water);
+  // Lamplight at the pavilion for whatever has none baked in. Here from the start, as adding a light later recompiles every shader.
+  const lamp = new THREE.PointLight("#ff9040", 16, 11, 1.6);
+  lamp.position.set(PAVILION.x + 3.6, 2.5, PAVILION.z + 1.4);
+  scene.add(sun, sun.target, ambient, lamp, dome, water);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.BasicShadowMap; // plain depth; materials.js does the softening
   renderer.info.autoReset = false;
 
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: lite ? 2 : 4 }));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.2, 0.6, 1.0);
-  const print = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: U.uTime, uBank: { value: new THREE.Vector4() }, uBankColor: { value: new THREE.Color() } },
-    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTime; uniform vec4 uBank; uniform vec3 uBankColor;
-      void main() {
-        vec3 c = texture2D(tDiffuse, vUv).rgb;
-        // A bank of mist gathers behind the words.
-        float bank = uBank.x * smoothstep(0.56, 0.02, vUv.x) + uBank.y * smoothstep(0.66, 0.2, vUv.y) + uBank.z * smoothstep(0.8, 0.95, vUv.y) * smoothstep(uBank.w, uBank.w + 0.3, vUv.x);
-        c = mix(c, uBankColor, min(bank, 0.88));
-        vec2 q = vUv - 0.5;
-        c *= 1.0 - dot(q, q) * 0.34;
-        // Film shoulder: colours stay as painted until they near white, then roll off.
-        c = mix(c, 0.62 + 0.38 * tanh((c - 0.62) / 0.38), step(0.62, c));
-        c = mix(12.92 * c, 1.055 * pow(max(c, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-        c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
-        float g = fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-        gl_FragColor = vec4(c + g * 0.026, 1.0);
-      }`,
-  });
-  composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(bloom);
-  composer.addPass(print);
+  const lens = new Lens(renderer);
 
-  let tall = false, dawn, tower, dusk, heron, quality = Math.min(devicePixelRatio, lite ? 1.6 : 2);
+  let tall = false, dawn, tower, dusk, heron, quality = Math.min(devicePixelRatio, lite ? 1.6 : 2, Math.sqrt(5.5e6 / (innerWidth * innerHeight)));
   let W = 1, H = 1;
   function resize() {
     // The canvas is as tall as the screen without browser bars, so it holds still when they slide away.
@@ -113,9 +88,7 @@ function sail() {
     camera.fov = tall ? 50 : clamp(35 * Math.pow(1.6 / camera.aspect, 0.35), 30, 44);
     renderer.setPixelRatio(quality);
     renderer.setSize(w, h, false);
-    composer.setPixelRatio(quality);
-    composer.setSize(w, h);
-    bloom.setSize((w * quality) / 2, (h * quality) / 2);
+    lens.resize(Math.round(w * quality), Math.round(h * quality));
     const mirror = (lite ? 0.45 : 0.6) * quality;
     water.resize(w * mirror, h * mirror);
     dawn?.layName(tall);
@@ -188,13 +161,13 @@ function sail() {
   function touchable(geometry, position, act, over) {
     const m = new THREE.Mesh(geometry, ghost);
     m.position.copy(position);
-    m.layers.set(2);
+    m.layers.set(TOUCH);
     scene.add(m);
     hot.push(Object.assign(m, { act, over }));
     return m;
   }
   const ray = new THREE.Raycaster();
-  ray.layers.set(2);
+  ray.layers.set(TOUCH);
   const pointer = new THREE.Vector2(0, 0), lean = new THREE.Vector2(), lake = new THREE.Plane(V(0, 1, 0), 0), spot = V(0, 0, 0);
   let under = null, lastSpot = V(0, 0, 1e4);
   function aim(e) {
@@ -393,6 +366,7 @@ function sail() {
     if (dawn) {
       dawn.ruin.visible = q < 2.2;
       dawn.name.visible = q < 2 || (q > 6.5 && q < 7.9);
+      dawn.birds.visible = q < 9.4; // roosting by dark
       const goal = perchFor(target);
       if (landed) still ? goal !== heron.goal && heron.perch(goal) : heron.go(goal);
       if (!still) heron.update(dt, t);
@@ -458,30 +432,33 @@ function sail() {
     }
     // Mist behind the words, and behind the menu. On the first screen it is deep water instead, under pale type.
     const words = (panes[here].shown ?? 0) * (1 - o), first = here === 0;
-    const { uBank, uBankColor } = print.uniforms;
-    uBank.value.set(tall || first ? 0 : 0.66 * words, first ? 0.6 * words : tall ? 0.72 * words : 0, first ? 0 : tall ? 0.86 : 0.7, tall ? -0.4 : 0.2);
+    const { uBank, uBankColor } = lens.print.material.uniforms;
+    uBank.value.set(tall || first ? 0 : 0.54 * words, first ? 0.6 * words : tall ? 0.72 * words : 0, first ? 0 : tall ? 0.86 : 0.7, tall ? -0.4 : 0.2);
     uBankColor.value.copy(U.uHorizon.value).lerp(U.uDeep.value, first ? 1 : dark * 0.75);
 
     renderer.info.reset();
-    renderer.shadowMap.needsUpdate = true;
-    water.reflect(renderer, scene, camera);
-    composer.render(dt);
+    lens.take(scene, camera, water, sun);
     pace(ms);
   }
 
-  // Give up resolution, never smoothness.
-  let since = 0, frames = 0;
+  // Give up resolution, never smoothness. Judged on the median, so one hitch costs nothing. If the floor
+  // is no faster than the start (a phone saving battery at 30 frames a second, say), resolution was not the trouble: put it back.
+  let before = 0, first = null, took = [];
   function pace(ms) {
-    if (import.meta.env.MODE === "test") return;
-    if (!landed || ms - since > 4000) return (since = ms), (frames = 0);
-    if (++frames < 50) return;
-    const each = (ms - since) / frames;
-    since = ms;
-    frames = 0;
-    if (each > 24 && quality > 0.6) {
-      quality = Math.max(0.6, quality * 0.8);
-      resize();
+    const dt = ms - before;
+    before = ms;
+    if (import.meta.env.MODE === "test" || !landed || dt > 500 || took.push(dt) < 60) return;
+    const median = took.sort((a, b) => a - b)[30];
+    took = [];
+    if (median < 22 || first?.done) return;
+    first ??= { median, quality };
+    if (quality > 0.6) quality = Math.max(0.6, quality * 0.8);
+    else {
+      first.done = true;
+      if (median < first.median * 0.9) return;
+      quality = first.quality;
     }
+    resize();
   }
 
   // --- arrivals: dawn first, the rest while the reader looks around -------------------------------------------
@@ -503,7 +480,7 @@ function sail() {
     perches.circle = { radius: 7.4, round: TOWER };
     perches.crown = { at: TOWER.clone().add(V(0.78, 16.36, 0.35)), face: 2.2 };
     const [gx, gz, turn] = GATES[0];
-    perches.gate = { at: V(gx + Math.cos(turn) * 1.1, 6.98, gz - Math.sin(turn) * 1.1), face: turn + 0.4 };
+    perches.gate = { at: V(gx + Math.cos(turn) * 1.1, 6.57, gz - Math.sin(turn) * 1.1), face: turn + 0.4 };
     perches.lantern = { at: V(COVE.x - 6, 1.26, COVE.z - 4.6), face: 0.6 };
     perches.roof = { at: PAVILION.clone().add(V(4.9, 1.17, 1.2)), face: 0.2 };
     heron = new Heron(dawn.parts);
@@ -546,7 +523,7 @@ function sail() {
       go: (at) => (scrollTo({ top: height() * at + (at ? (height() - innerHeight) / 2 : 0), behavior: "instant" }), read()),
       settle: (at) => ((p = target = at), heron.perch(perchFor(at)), (litTo = 99)),
       state: () => ({ p, quality, target, loaded, landed, open, flying: heron?.flying }),
-      open: openPhoto, camera, scene, heron: () => heron,
+      open: openPhoto, camera, scene, lens, heron: () => heron,
       stop: () => renderer.setAnimationLoop(null),
       step: (ms) => frame(last + ms),
     };
